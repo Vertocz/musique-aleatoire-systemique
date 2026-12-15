@@ -458,7 +458,7 @@ function schedule(s,m,t){
     if(partOn("click")) click(t, c===0?3:(isStart?2:1));
   }
   if(partOn("bass")){ S.bass.notes.forEach(x=>{ if(x.m===m&&x.start===s){ const bn=melMidi(x.idx)-24; if(outFor("bass")) midiNote("bass",bn,100,t,x.dur*sd*.92); else tone(mtof(bn),t,x.dur*sd*.95,{type:"triangle",gain:.24,attack:.005,release:.08,cutoff:900}); } }); }
-  if(partOn("drums")){ S.drums.hits.forEach(h=>{ if(h.m===m&&h.s===s){ if(outFor("drums")) midiNote("drums",GM[h.inst],h.vel,t,sd*.5); else drum(h.inst,t,h.vel); } }); }
+  if(partOn("drums")){ S.drums.hits.forEach(h=>{ if(h.m===m&&h.s===s) drumHit(h.inst,h.vel,t,sd*.5); }); }
   if(partOn("mel")){ S.mel.notes.forEach(x=>{ if(x.m===m&&x.start===s){ const mm=melMidi(x.idx); if(outFor("mel")){ midiNote("mel",mm,96,t,x.dur*sd*.92); return; } const f=mtof(mm); tone(f,t,x.dur*sd*.95,{type:"triangle",gain:.16,attack:.008,release:.06,cutoff:3200}); tone(f*2,t,x.dur*sd*.9,{type:"sine",gain:.03,attack:.008,release:.06}); } }); }
   if(partOn("arp")){ const v=voicing(ch.pcs); tone(mtof(v[s%3]+12),t,sd*.9,{type:"square",gain:.025,attack:.003,release:.05,cutoff:2600}); }
   if(!OFFLINE) queue.push({t,cell,s,m});
@@ -466,9 +466,23 @@ function schedule(s,m,t){
 /* ---------- Sortie MIDI (page Studio) ---------- */
 const HAS_MIDI=!!document.getElementById("midiOn");
 const PARTS=[{k:"chords",l:"Accords",ch:1,oct:0},{k:"bass",l:"Basse",ch:2,oct:0},{k:"mel",l:"Mélodie",ch:3,oct:0},{k:"drums",l:"Batterie",ch:10,oct:0}];
+// Batterie séparée : trois sons, chacun avec sa sortie, son canal et sa note (pour des modules comme Kick Lancet, Syncussion)
+const DPARTS=[{k:"dk",l:"Grosse caisse",ch:11,note:36},{k:"ds",l:"Caisse claire",ch:12,note:38},{k:"dh",l:"Charleston",ch:13,note:42}];
+const DSPLIT={kick:"dk",snare:"ds",hhc:"dh",hho:"dh",ride:"dh",crash:null};
 let midi=null, route={};
 try{ route=JSON.parse(localStorage.getItem("mas-midi")||"{}")||{}; }catch(e){ route={}; }
 PARTS.forEach(p=>{ if(!route[p.k]) route[p.k]={out:"",ch:p.ch,oct:p.oct}; });
+DPARTS.forEach(p=>{ if(!route[p.k]) route[p.k]={out:"",ch:p.ch,note:p.note}; });
+const drumSplit=()=>HAS_MIDI&&!OFFLINE&&!!route.split;
+const ALLK=()=>drumSplit()?PARTS.filter(p=>p.k!=="drums").concat(DPARTS):PARTS;
+// joue un coup de batterie : MIDI si une sortie est choisie, sinon son du navigateur
+function drumHit(inst,vel,t,dur){
+  if(drumSplit()){ const k=DSPLIT[inst]; if(!k) return; const o=outFor(k);
+    if(o){ const r=route[k], c=(r.ch-1)&15, nn=Math.max(0,Math.min(127,r.note)); try{ o.send([0x90|c,nn,vel],toPerf(t)); o.send([0x80|c,nn,0],toPerf(t+dur)); }catch(e){} }
+    else drum(inst,t,vel);
+    return; }
+  if(outFor("drums")) midiNote("drums",GM[inst],vel,t,dur); else drum(inst,t,vel);
+}
 const saveRoute=()=>{ try{ localStorage.setItem("mas-midi",JSON.stringify(route)); }catch(e){} };
 const toPerf=t=>performance.now()+(t-ctx.currentTime)*1000;
 function outFor(k){ if(OFFLINE) return null; const r=route[k]; if(!midi||!r||!r.out) return null; return midi.outputs.get(r.out)||null; }
@@ -477,29 +491,41 @@ function midiNote(k,note,vel,t,dur){
   let nn=note+(k==="drums"?0:12*r.oct); nn=Math.max(0,Math.min(127,nn));
   try{ o.send([0x90|c,nn,vel],toPerf(t)); o.send([0x80|c,nn,0],toPerf(t+dur)); }catch(e){}
 }
-function usedOuts(){ const set=new Map(); PARTS.forEach(p=>{ const o=outFor(p.k); if(o) set.set(o.id,o); }); return [...set.values()]; }
+function usedOuts(){ const set=new Map(); ALLK().forEach(p=>{ const o=outFor(p.k); if(o) set.set(o.id,o); }); return [...set.values()]; }
 const midiClockOn=()=>!OFFLINE&&HAS_MIDI&&midi&&$("midiClock").checked;
 const clockOuts=()=>usedOuts();
 function midiPanic(){
   usedOuts().forEach(o=>{ try{ if(o.clear) o.clear(); }catch(e){} });
-  PARTS.forEach(p=>{ const o=outFor(p.k); if(!o) return; const c=(route[p.k].ch-1)&15; try{ o.send([0xB0|c,123,0]); o.send([0xB0|c,120,0]); }catch(e){} });
+  PARTS.concat(DPARTS).forEach(p=>{ const o=outFor(p.k); if(!o) return; const c=(route[p.k].ch-1)&15; try{ o.send([0xB0|c,123,0]); o.send([0xB0|c,120,0]); }catch(e){} });
 }
+const NOTE_NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const noteLbl=n=>`${n} · ${NOTE_NAMES[n%12]}${Math.floor(n/12)-2}`;
 function buildMidiRows(){
   const outs=[...midi.outputs.values()];
   const opt=(v,l,sel)=>`<option value="${v}"${sel?" selected":""}>${l}</option>`;
-  $("midiRows").innerHTML=PARTS.map(p=>{ const r=route[p.k];
+  const split=!!route.split;
+  const rowParts=split?PARTS.filter(p=>p.k!=="drums").concat(DPARTS):PARTS;
+  $("midiRows").innerHTML=rowParts.map(p=>{ const r=route[p.k];
+    if(p.note!==undefined){
+      const ports=opt("","Son du navigateur",!r.out)+outs.map(o=>opt(o.id,(o.name||"Port MIDI").replace(/</g,""),r.out===o.id)).join("");
+      const chans=Array.from({length:16},(_,i)=>opt(i+1,"Canal "+(i+1),r.ch===i+1)).join("");
+      const notes=Array.from({length:128},(_,i)=>opt(i,noteLbl(i),r.note===i)).join("");
+      return `<span class="lbl">${p.l}</span><select class="port" id="midi-out-${p.k}" aria-label="Sortie ${p.l}">${ports}</select><select id="midi-ch-${p.k}" aria-label="Canal ${p.l}">${chans}</select><select id="midi-note-${p.k}" aria-label="Note ${p.l}">${notes}</select>`; }
     const ports=opt("","Son du navigateur",!r.out)+outs.map(o=>opt(o.id,(o.name||"Port MIDI").replace(/</g,""),r.out===o.id)).join("");
     const chans=Array.from({length:16},(_,i)=>opt(i+1,"Canal "+(i+1),r.ch===i+1)).join("");
     const octs=p.k==="drums"?`<span></span>`:`<select id="midi-oct-${p.k}" aria-label="Octave ${p.l}">${[-2,-1,0,1,2].map(v=>opt(v,(v>0?"+":"")+v+" oct.",r.oct===v)).join("")}</select>`;
     return `<span class="lbl">${p.l}</span><select class="port" id="midi-out-${p.k}" aria-label="Sortie ${p.l}">${ports}</select><select id="midi-ch-${p.k}" aria-label="Canal ${p.l}">${chans}</select>${octs}`; }).join("");
-  PARTS.forEach(p=>{
+  rowParts.forEach(p=>{
     $("midi-out-"+p.k).addEventListener("change",e=>{ midiPanic(); route[p.k].out=e.target.value; saveRoute(); });
     $("midi-ch-"+p.k).addEventListener("change",e=>{ midiPanic(); route[p.k].ch=Number(e.target.value); saveRoute(); });
     const oc=$("midi-oct-"+p.k); if(oc) oc.addEventListener("change",e=>{ route[p.k].oct=Number(e.target.value); saveRoute(); });
+    const nt=$("midi-note-"+p.k); if(nt) nt.addEventListener("change",e=>{ midiPanic(); route[p.k].note=Number(e.target.value); saveRoute(); });
   });
+  const sp=$("drumSplit"); sp.checked=split; $("drumSplitLbl").hidden=false;
   $("midiRows").hidden=false; $("midiClockLbl").hidden=false;
   $("midiStatus").textContent=outs.length?`${outs.length} sortie${outs.length>1?"s":""} MIDI trouvée${outs.length>1?"s":""}. Choisis l’instrument de chaque partie : les parties laissées sur « Son du navigateur » restent jouées ici.`:"Aucune sortie MIDI trouvée. Branche ta MPC ou un synthé en USB : la liste se met à jour toute seule.";
 }
+if(HAS_MIDI&&$("drumSplit")) $("drumSplit").addEventListener("change",e=>{ midiPanic(); route.split=e.target.checked; saveRoute(); if(midi) buildMidiRows(); });
 if(HAS_MIDI) $("midiOn").addEventListener("click",async()=>{
   if(!navigator.requestMIDIAccess){ $("midiStatus").textContent="Ce navigateur ne gère pas le MIDI. Ouvre le site dans Chrome ou Edge."; return; }
   try{ midi=await navigator.requestMIDIAccess({sysex:false}); midi.onstatechange=()=>buildMidiRows(); buildMidiRows(); $("midiOn").hidden=true; }
@@ -581,7 +607,7 @@ function scheduleBridge(s,t){
     if(half===0&&s%2===0) hits.push(["hhc",s===0?95:70]);
     if(half===1) hits.push(["snare",55+Math.min(65,(s-n)*Math.round(65/Math.max(1,n-1)))]);
     if(s===n) hits.push(["kick",100]);
-    hits.forEach(([inst,vel])=>{ if(outFor("drums")) midiNote("drums",GM[inst],vel,t,sd*.5); else drum(inst,t,vel); });
+    hits.forEach(([inst,vel])=>drumHit(inst,vel,t,sd*.5));
   }
   if(partOn("click")&&s%2===0) click(t,s===0?3:1);
 }

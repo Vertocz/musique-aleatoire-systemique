@@ -27,12 +27,13 @@
         <div class="midi-head"><h3>Sorties MIDI</h3><button class="btn btn-sm" id="midiOn" type="button">Activer le MIDI</button></div>
         <p class="status" id="midiStatus" style="margin:0">Envoie chaque partie vers ta MPC ou tes synthés. Ouvre le site dans Chrome ou Edge, branche tes instruments en USB, puis active le MIDI.</p>
         <div class="midi-rows" id="midiRows" hidden></div>
+        <label for="drumSplit" id="drumSplitLbl" hidden style="display:inline-flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="drumSplit"> Batterie en 3 sons séparés (grosse caisse, caisse claire, charleston ; sans crash, la ride passe au charleston)</label>
         <label for="midiClock" id="midiClockLbl" hidden style="display:inline-flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="midiClock"> Envoyer l’horloge MIDI (tempo, départ et arrêt)</label>
       </div>
     <ol class="rules-list">
       <li>Ouvre cette page dans <strong>Chrome ou Edge</strong> et branche tes instruments en USB.</li>
       <li>Sur Windows, ferme les logiciels qui utilisent déjà ces ports (logiciel MPC, Live…) : un port MIDI ne s’ouvre que dans un programme à la fois.</li>
-      <li>Pour chaque partie, choisis l’instrument et le canal. Les synthés mono vont bien sur la basse et la mélodie, la MPC sur les accords et la batterie (les notes de batterie suivent la norme GM : 36 grosse caisse, 38 caisse claire, 42 charleston…).</li>
+      <li>Pour chaque partie, choisis l’instrument et le canal. Les synthés mono vont bien sur la basse et la mélodie, la MPC sur les accords et la batterie (les notes de batterie suivent la norme GM : 36 grosse caisse, 38 caisse claire, 42 charleston…). Avec des modules de batterie séparés, coche « Batterie en 3 sons séparés » : chaque son a sa sortie, son canal et sa note.</li>
       <li>Coche l’horloge MIDI pour que la MPC ou les synthés à séquenceur suivent le tempo.</li>
     </ol>
   </section>
