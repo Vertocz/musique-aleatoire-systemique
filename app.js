@@ -396,9 +396,12 @@ function buildMidi(){
   S.mel.notes.forEach(x=>{ const t0=x.m*mLen+x.start*SUB, nn=melMidi(x.idx); ev.push({t:t0,o:1,b:[0x92,nn,96]}); ev.push({t:t0+x.dur*SUB-10,o:0,b:[0x82,nn,0]}); });
   ev.sort((a,b)=>a.t-b.t||a.o-b.o);
   const trk=[]; const name=[...new TextEncoder().encode("Grille aleatoire")];
-  trk.push(0,0xFF,0x03,name.length,...name);
-  let last=0;
   const vlq=v=>{ const bytes=[v&0x7F]; while((v>>=7)>0) bytes.unshift((v&0x7F)|0x80); return bytes; };
+  trk.push(0,0xFF,0x03,name.length,...name);
+  // Tirage complet caché dans le fichier (méta-événement propre au séquenceur, ignoré par la MPC et les logiciels) : permet de recharger la pièce
+  const st=[...STATE_TAG,...new TextEncoder().encode(JSON.stringify({v:1,S,DICE,tempo:bpmQ}))];
+  trk.push(0,0xFF,0x7F,...vlq(st.length),...st);
+  let last=0;
   ev.forEach(e=>{ trk.push(...vlq(e.t-last),...e.b); last=e.t; });
   trk.push(...vlq(M.mes*mLen-last),0xFF,0x2F,0);
   const L=trk.length;
@@ -418,6 +421,38 @@ function zip(files){
   return new Blob([...parts,new Uint8Array(central),new Uint8Array(end)]);
 }
 function slug(){ return (keyNameFr()+"-"+S.met.n+"-8").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").toLowerCase(); }
+
+/* ---------- Charger un MIDI téléchargé depuis le site ---------- */
+const STATE_TAG=[0x7D,...new TextEncoder().encode("MAS1")];
+function readState(buf){
+  const u=new Uint8Array(buf);
+  if(u.length<14||String.fromCharCode(...u.slice(0,4))!=="MThd") throw new Error("pas un MIDI");
+  for(let i=14;i<u.length-6;i++){
+    if(u[i]!==0xFF||u[i+1]!==0x7F) continue;
+    let j=i+2, len=0, b; do{ b=u[j++]; len=(len<<7)|(b&0x7F); }while(b&0x80&&j<u.length);
+    if(STATE_TAG.every((x,k)=>u[j+k]===x)){ return JSON.parse(new TextDecoder().decode(u.slice(j+STATE_TAG.length,j+len))); }
+  }
+  return null;
+}
+let pendingLoad=null;
+function applyLoaded(st){
+  Object.keys(S).forEach(k=>{ S[k]=st.S[k]; });
+  ["mel","bass","drums"].forEach(k=>{ DICE[k]=(st.DICE&&st.DICE[k])||{}; });
+  if(st.tempo){ $("tempo").value=st.tempo; $("tempoOut").textContent=st.tempo; }
+  queue=[]; render();
+}
+if($("loadMidi")){
+  $("loadBtn").addEventListener("click",()=>$("loadMidi").click());
+  $("loadMidi").addEventListener("change",async e=>{
+    const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
+    let st=null;
+    try{ st=readState(await f.arrayBuffer()); }catch(err){ $("status").textContent="Ce fichier n’est pas un MIDI lisible."; return; }
+    if(!st||!st.S||!st.S.met){ $("status").textContent="Ce MIDI ne contient pas de tirage : seuls les fichiers téléchargés depuis ce site (depuis le 18/12/2026) peuvent être rechargés."; return; }
+    const atEnd=!$("endOfGrid")||$("endOfGrid").checked;
+    if(playing&&atEnd){ pendingLoad=st; pending=pending.filter(w=>w!=="load"); pending.push("load"); showPending(); return; }
+    applyLoaded(st); $("status").textContent="Pièce chargée : "+f.name;
+  });
+}
 
 /* ---------- Audio ---------- */
 let ctx=null, master=null, playing=false, timer=null, nextTime=0, sub=0, meas=0, queue=[], raf=0;
@@ -570,7 +605,7 @@ async function togglePlay(){
 /* ---------- Actions ---------- */
 /* Pendant l'écoute, un changement attend la fin de la grille en cours. */
 let pending=[];
-const PEND_LBL={all:"tout",met:"la métrique",ton:"la tonalité",deg:"les degrés",grid:"la grille",mel:"la mélodie",bass:"la basse",drums:"la batterie"};
+const PEND_LBL={load:"le fichier chargé",all:"tout",met:"la métrique",ton:"la tonalité",deg:"les degrés",grid:"la grille",mel:"la mélodie",bass:"la basse",drums:"la batterie"};
 function showPending(){
   document.querySelectorAll("[data-reroll],#rollAll").forEach(b=>b.classList.toggle("pending",pending.includes(b.dataset.reroll||"all")));
   $("status").textContent=pending.length?"Au prochain tour de la grille : "+pending.map(w=>PEND_LBL[w]).join(", ")+".":"";
@@ -614,7 +649,8 @@ function scheduleBridge(s,t){
 function applyPending(){
   const p=pending; pending=[];
   const oldMet=S.met, oldTon=S.ton;
-  if(p.includes("all")){ applyTheme(drawDesign()); reroll("all"); }
+  if(p.includes("load")&&pendingLoad){ applyLoaded(pendingLoad); pendingLoad=null; }
+  else if(p.includes("all")){ applyTheme(drawDesign()); reroll("all"); }
   else p.forEach(w=>reroll(w));
   if(S.met!==oldMet||S.ton!==oldTon){ bridge=buildBridge(oldMet); bsub=0; showPending(); $("status").textContent="Transition : "+bridge.name; return; }
   showPending();
