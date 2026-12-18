@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Riddim · Musique aléatoire systémique</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;800&family=DM+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  :root{--bg:hsl(48 70% 94%);--surface:hsl(48 60% 99%);--ink:hsl(140 35% 10%);--a1:hsl(0 75% 55%);--a2:hsl(48 95% 55%);--a3:hsl(140 55% 40%);--deep:hsl(140 55% 28%);--tint:hsl(48 80% 88%)}
+  .rd-top{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+  .rd-top label{font-weight:700;font-size:14px;display:inline-flex;gap:8px;align-items:center}
+  .rd-top select,.rd-top input[type=text]{font:inherit;font-size:14px;padding:6px 8px;border-radius:var(--radius-xs);border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+  .rd-top output{font-family:var(--mono);font-size:13px;min-width:3.5em}
+  .log{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .die-btn{min-height:34px;padding:0 12px;font-size:13px}
+  .chords{display:flex;flex-wrap:wrap;gap:8px}
+  .chords .bar{padding:8px 12px;border-radius:var(--radius-xs);background:var(--bg);font-weight:700}
+  .chords .bar b{font-family:var(--mono);font-weight:400;font-size:11px;color:var(--muted);margin-right:8px}
+  .chords .bar.now{background:var(--a2)}
+  .trk{display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  .trk-h{display:flex;flex-direction:column;gap:6px}
+  .trk-h strong{font-size:15px}
+  .trk-b{display:flex;gap:6px}
+  .trk.muted .trk-body,.trk.dubbed .trk-body{opacity:.3}
+  .trk.dubbed strong::after{content:" · coupé (dub)";font-weight:400;font-size:12px;color:var(--a1)}
+  .mute[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+  .steps{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px}
+  .step{aspect-ratio:1;min-height:26px;border:0;border-radius:4px;background:color-mix(in srgb,var(--ink) 9%,transparent);cursor:pointer;padding:0}
+  .step.beat{background:color-mix(in srgb,var(--ink) 16%,transparent)}
+  .step.on{background:var(--deep)}
+  .step.now{outline:2px solid var(--a1);outline-offset:1px}
+  .saves{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .saves li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 10px;background:var(--bg);border-radius:var(--radius-xs)}
+  .sv-name{font-weight:700}.sv-meta{font-size:13px;color:var(--muted);flex:1}
+  .sv-empty{color:var(--muted)}
+  @media (max-width:700px){.trk{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="brand"><span>Riddim aux dés</span></span>
+  <span class="log">dub · ragga · électro dancehall · 4/4</span>
+</header>
+
+<section class="card" aria-labelledby="t-riddim">
+  <h2 id="t-riddim">Riddim</h2>
+  <div class="rd-top">
+    <button class="btn btn-ink" id="play" type="button" aria-pressed="false">▶ Jouer</button>
+    <button class="btn btn-line" type="button" data-roll="all">Tout relancer</button>
+    <label for="style">Style <select id="style"><option value="dub">Dub</option><option value="ragga">Ragga</option><option value="edh">Électro dancehall</option></select></label>
+    <button class="btn btn-line die-btn" type="button" data-roll="style">🎲 Style</button>
+    <label for="bars">Mesures <select id="bars"><option>1</option><option>2</option><option selected>4</option><option>8</option></select></label>
+    <label for="tempo">Tempo <input id="tempo" type="range" min="60" max="130" step="1" value="76"><output id="tempoOut" for="tempo">76</output></label>
+    <label for="swing">Swing <input id="swing" type="range" min="0" max="60" step="1" value="0"><output id="swingOut" for="swing">0 %</output></label>
+  </div>
+  <div class="rd-top">
+    <label for="fillOn"><input type="checkbox" id="fillOn"> Fill en fin de boucle</label>
+    <label for="dubOn"><input type="checkbox" id="dubOn"> Mode dub (coupures aux dés à chaque tour)</label>
+  </div>
+  <p class="log" id="log-style"></p>
+  <p class="log" id="dubOut" aria-live="polite"></p>
+  <p class="status" id="status" aria-live="polite" style="margin:0"></p>
+</section>
+
+<section class="card" aria-labelledby="t-harm">
+  <h2 id="t-harm">Tonalité et accords</h2>
+  <div class="rd-top">
+    <strong id="keyOut"></strong>
+    <button class="btn btn-line die-btn" type="button" data-roll="key">🎲 Tonalité</button>
+    <span class="log" id="log-key"></span>
+  </div>
+  <div class="rd-top">
+    <button class="btn btn-line die-btn" type="button" data-roll="prog">🎲 Accords</button>
+    <span class="log" id="log-prog"></span>
+  </div>
+  <div class="chords" id="chords"></div>
+</section>
+
+<section class="card" aria-labelledby="t-drums">
+  <h2 id="t-drums">Batterie · 16 pas</h2>
+  <div class="trk" id="row-kick"><div class="trk-h"><strong>Kick (Lancet)</strong><span class="log" id="log-kick"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="kick">🎲</button><button class="btn btn-line die-btn mute" id="mute-kick" type="button" data-mute="kick" aria-pressed="false">Muet</button></div></div><div class="trk-body steps" id="steps-kick"></div></div>
+  <div class="trk" id="row-sy1"><div class="trk-h"><strong>SY-1 voie 1</strong><span class="log" id="log-sy1"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="sy1">🎲</button><button class="btn btn-line die-btn mute" id="mute-sy1" type="button" data-mute="sy1" aria-pressed="false">Muet</button></div></div><div class="trk-body steps" id="steps-sy1"></div></div>
+  <div class="trk" id="row-sy2"><div class="trk-h"><strong>SY-1 voie 2</strong><span class="log" id="log-sy2"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="sy2">🎲</button><button class="btn btn-line die-btn mute" id="mute-sy2" type="button" data-mute="sy2" aria-pressed="false">Muet</button></div></div><div class="trk-body steps" id="steps-sy2"></div></div>
+  <div class="rd-top"><button class="btn btn-line die-btn" type="button" data-roll="fill">🎲 Fill</button><span class="log" id="log-fill"></span></div>
+</section>
+
+<section class="card" aria-labelledby="t-lines">
+  <h2 id="t-lines">Lignes</h2>
+  <div class="trk" id="row-skank"><div class="trk-h"><strong>Skank (MPC)</strong><span class="log" id="log-skank"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="skank">🎲</button><button class="btn btn-line die-btn mute" id="mute-skank" type="button" data-mute="skank" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-skank"></div></div>
+  <div class="trk" id="row-bass"><div class="trk-h"><strong>Basse (Kobol)</strong><span class="log" id="log-bass"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="bass">🎲</button><button class="btn btn-line die-btn mute" id="mute-bass" type="button" data-mute="bass" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-bass"></div></div>
+  <div class="trk" id="row-mel"><div class="trk-h"><strong>Mélodie (K-2)</strong><span class="log" id="log-mel"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="mel">🎲</button><button class="btn btn-line die-btn mute" id="mute-mel" type="button" data-mute="mel" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-mel"></div></div>
+  <div class="trk" id="row-ctr"><div class="trk-h"><strong>Contre-chant (Crave)</strong><span class="log" id="log-ctr"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="ctr">🎲</button><button class="btn btn-line die-btn mute" id="mute-ctr" type="button" data-mute="ctr" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-ctr"></div></div>
+</section>
+
+<section class="card" aria-labelledby="t-saves">
+  <h2 id="t-saves">Mes riddims</h2>
+  <div class="rd-top">
+    <label for="saveName">Nom <input type="text" id="saveName" maxlength="60" placeholder="Riddim du soir"></label>
+    <button class="btn btn-ink" id="saveBtn" type="button">Enregistrer</button>
+    <button class="btn btn-line" id="dl" type="button">Télécharger MIDI</button>
+    <button class="btn btn-line" id="loadBtn" type="button">Charger un MIDI</button><input type="file" id="loadMidi" accept=".mid,.midi,audio/midi" hidden>
+  </div>
+  <p class="log">Enregistrés dans ce navigateur, sur cet ordinateur. Pour les garder ailleurs, télécharge le MIDI : il se recharge ici.</p>
+  <ul class="saves" id="saves"></ul>
+</section>
+
+<section class="card" aria-labelledby="t-midi">
+  <h2 id="t-midi">Sorties MIDI</h2>
+  <div class="midi">
+    <div class="midi-head"><h3>Instruments</h3><button class="btn btn-sm" id="midiOn" type="button">Activer le MIDI</button></div>
+    <p class="status" id="midiStatus" style="margin:0">Dans Chrome ou Edge. Les pistes laissées sur « Son du navigateur » sont jouées ici.</p>
+    <div class="midi-rows" id="midiRows" hidden></div>
+    <label for="clock" id="clockLbl" hidden style="display:inline-flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="clock"> Envoyer l’horloge MIDI (tempo, départ et arrêt)</label>
+  </div>
+</section>
+</div>
+<script src="riddim.js"></script>
+</body>
+</html>
