@@ -21,10 +21,13 @@
   .chords .bar{padding:8px 12px;border-radius:var(--radius-xs);background:var(--bg);font-weight:700}
   .chords .bar b{font-family:var(--mono);font-weight:400;font-size:11px;color:var(--muted);margin-right:8px}
   .chords .bar.now{background:var(--a2)}
-  .trk{display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  .trk{display:grid;grid-template-columns:240px minmax(0,1fr);gap:8px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
   .trk-h{display:flex;flex-direction:column;gap:6px}
   .trk-h strong{font-size:15px}
-  .trk-b{display:flex;gap:6px}
+  .trk-h select{font:inherit;font-size:13px;padding:5px 6px;border-radius:var(--radius-xs);border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%}
+  .trk-h .chk{font-size:13px;display:inline-flex;gap:6px;align-items:center}
+  .trk-h select:disabled{opacity:.4}
+  .trk-b{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .trk.muted .trk-body,.trk.dubbed .trk-body{opacity:.3}
   .trk.dubbed strong::after{content:" · coupé (dub)";font-weight:400;font-size:12px;color:var(--a1)}
   .mute[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -59,10 +62,8 @@
     <label for="swing">Swing <input id="swing" type="range" min="0" max="60" step="1" value="0"><output id="swingOut" for="swing">0 %</output></label>
   </div>
   <div class="rd-top">
-    <label for="fillOn"><input type="checkbox" id="fillOn"> Fill en fin de boucle</label>
     <label for="dubOn"><input type="checkbox" id="dubOn"> Mode dub (coupures aux dés à chaque tour)</label>
   </div>
-  <p class="log" id="log-style"></p>
   <p class="log" id="dubOut" aria-live="polite"></p>
   <p class="status" id="status" aria-live="polite" style="margin:0"></p>
 </section>
@@ -70,31 +71,42 @@
 <section class="card" aria-labelledby="t-harm">
   <h2 id="t-harm">Tonalité et accords</h2>
   <div class="rd-top">
-    <strong id="keyOut"></strong>
-    <button class="btn btn-line die-btn" type="button" data-roll="key">🎲 Tonalité</button>
-    <span class="log" id="log-key"></span>
+    <label for="tonic">Tonalité <select id="tonic"></select></label>
+    <select id="mode" aria-label="Mode"></select>
+    <button class="btn btn-line die-btn" type="button" data-roll="key">🎲</button>
+    <label for="prog">Accords <select id="prog"></select></label>
+    <button class="btn btn-line die-btn" type="button" data-roll="prog">🎲</button>
   </div>
   <div class="rd-top">
-    <button class="btn btn-line die-btn" type="button" data-roll="prog">🎲 Accords</button>
-    <span class="log" id="log-prog"></span>
+    <label for="harm">Changements d’accords <span class="log">répétitif</span><input id="harm" type="range" min="1" max="5" step="1" value="3"><span class="log">fréquent</span></label>
+    <output id="harmOut" for="harm" style="font-family:var(--body);font-size:14px"></output>
   </div>
   <div class="chords" id="chords"></div>
 </section>
 
 <section class="card" aria-labelledby="t-drums">
   <h2 id="t-drums">Batterie · 16 pas</h2>
-  <div class="trk" id="row-kick"><div class="trk-h"><strong>Kick (Lancet)</strong><span class="log" id="log-kick"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="kick">🎲</button><button class="btn btn-line die-btn mute" id="mute-kick" type="button" data-mute="kick" aria-pressed="false">Muet</button></div></div><div class="trk-body steps" id="steps-kick"></div></div>
-  <div class="trk" id="row-sy1"><div class="trk-h"><strong>SY-1 voie 1</strong><span class="log" id="log-sy1"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="sy1">🎲</button><button class="btn btn-line die-btn mute" id="mute-sy1" type="button" data-mute="sy1" aria-pressed="false">Muet</button></div></div><div class="trk-body steps" id="steps-sy1"></div></div>
-  <div class="trk" id="row-sy2"><div class="trk-h"><strong>SY-1 voie 2</strong><span class="log" id="log-sy2"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="sy2">🎲</button><button class="btn btn-line die-btn mute" id="mute-sy2" type="button" data-mute="sy2" aria-pressed="false">Muet</button></div></div><div class="trk-body steps" id="steps-sy2"></div></div>
-  <div class="rd-top"><button class="btn btn-line die-btn" type="button" data-roll="fill">🎲 Fill</button><span class="log" id="log-fill"></span></div>
+  <div class="trk" id="row-kick"><div class="trk-h"><strong>Kick (Lancet)</strong><div class="trk-b"><select id="opt-kick" aria-label="Motif Kick (Lancet)"></select><button class="btn btn-line die-btn" type="button" data-roll="kick" aria-label="Autre motif">🎲</button><button class="btn btn-line die-btn mute" id="mute-kick" type="button" data-mute="kick" aria-pressed="false">Muet</button></div></div><div class="trk-body steps" id="steps-kick"></div></div>
+  <div class="trk" id="row-sy1"><div class="trk-h"><strong>SY-1 voie 1</strong><div class="trk-b"><select id="opt-sy1" aria-label="Motif SY-1 voie 1"></select><button class="btn btn-line die-btn" type="button" data-roll="sy1" aria-label="Autre motif">🎲</button><button class="btn btn-line die-btn mute" id="mute-sy1" type="button" data-mute="sy1" aria-pressed="false">Muet</button></div></div><div class="trk-body steps" id="steps-sy1"></div></div>
+  <div class="trk" id="row-sy2"><div class="trk-h"><strong>SY-1 voie 2</strong><div class="trk-b"><select id="opt-sy2" aria-label="Motif SY-1 voie 2"></select><button class="btn btn-line die-btn" type="button" data-roll="sy2" aria-label="Autre motif">🎲</button><button class="btn btn-line die-btn mute" id="mute-sy2" type="button" data-mute="sy2" aria-pressed="false">Muet</button></div></div><div class="trk-body steps" id="steps-sy2"></div></div>
+  <div class="rd-top"><label for="fill">Fill en fin de boucle <select id="fill"></select></label></div>
 </section>
 
 <section class="card" aria-labelledby="t-lines">
   <h2 id="t-lines">Lignes</h2>
-  <div class="trk" id="row-skank"><div class="trk-h"><strong>Skank (MPC)</strong><span class="log" id="log-skank"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="skank">🎲</button><button class="btn btn-line die-btn mute" id="mute-skank" type="button" data-mute="skank" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-skank"></div></div>
-  <div class="trk" id="row-bass"><div class="trk-h"><strong>Basse (Kobol)</strong><span class="log" id="log-bass"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="bass">🎲</button><button class="btn btn-line die-btn mute" id="mute-bass" type="button" data-mute="bass" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-bass"></div></div>
-  <div class="trk" id="row-mel"><div class="trk-h"><strong>Mélodie (K-2)</strong><span class="log" id="log-mel"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="mel">🎲</button><button class="btn btn-line die-btn mute" id="mute-mel" type="button" data-mute="mel" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-mel"></div></div>
-  <div class="trk" id="row-ctr"><div class="trk-h"><strong>Contre-chant (Crave)</strong><span class="log" id="log-ctr"></span><div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="ctr">🎲</button><button class="btn btn-line die-btn mute" id="mute-ctr" type="button" data-mute="ctr" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-ctr"></div></div>
+  <div class="trk" id="row-skank"><div class="trk-h"><strong>Skank (MPC)</strong><div class="trk-b"><select id="opt-skank" aria-label="Motif du skank"></select><button class="btn btn-line die-btn mute" id="mute-skank" type="button" data-mute="skank" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-skank"></div></div>
+  <div class="trk" id="row-bass"><div class="trk-h"><strong>Basse (Kobol)</strong>
+    <label class="chk" for="opt-bassLock"><input type="checkbox" id="opt-bassLock" checked> Calée sur la grosse caisse</label>
+    <select id="opt-bassRh" aria-label="Rythme de la basse (si elle n’est pas calée)"></select>
+    <select id="opt-bassNotes" aria-label="Notes de la basse"></select>
+    <div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="bass" aria-label="Autres notes">🎲</button><button class="btn btn-line die-btn mute" id="mute-bass" type="button" data-mute="bass" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-bass"></div></div>
+  <div class="trk" id="row-crave"><div class="trk-h"><strong>Mélodie (Crave)</strong>
+    <select id="opt-melRh" aria-label="Rythme de la mélodie"></select>
+    <select id="opt-melStruct" aria-label="Construction de la mélodie"></select>
+    <div class="trk-b"><button class="btn btn-line die-btn" type="button" data-roll="crave">🎲 Nouvelle</button><button class="btn btn-line die-btn mute" id="mute-crave" type="button" data-mute="crave" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-crave"></div></div>
+  <div class="trk" id="row-k2"><div class="trk-h"><strong>Complément (K-2)</strong>
+    <select id="opt-k2" aria-label="Rôle du K-2"></select>
+    <div class="trk-b"><button class="btn btn-line die-btn" type="button" id="roll-k2-btn" data-roll="k2">🎲 Nouvelle</button><button class="btn btn-line die-btn mute" id="mute-k2" type="button" data-mute="k2" aria-pressed="false">Muet</button></div></div><div class="trk-body" id="roll-k2"></div></div>
 </section>
 
 <section class="card" aria-labelledby="t-saves">
